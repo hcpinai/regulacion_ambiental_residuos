@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIGAR-SEMABES | Simulación Paquete 3 - Plataforma Integral de Regulación Ambiental Oaxaca</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet CSS & JS for GIS Viewer -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <!-- QRCode Generator CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        semGreen: {
+                            50: '#f2f8f4',
+                            100: '#e1efe5',
+                            500: '#1e7b41',
+                            700: '#145228',
+                            800: '#0f3d1e',
+                            900: '#0a2914'
+                        },
+                        semGold: {
+                            400: '#e3b85f',
+                            500: '#c5a059',
+                            600: '#a6823c'
+                        },
+                        semSlate: {
+                            800: '#1e293b',
+                            900: '#0f172a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        #map {
+            height: 520px;
+            width: 100%;
+            border-radius: 0.75rem;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased custom-scrollbar">
+
+    <!-- Top Institutional Navbar -->
+    <header class="bg-semGreen-800 text-white border-b-4 border-semGold-500 shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Brand / Logos -->
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white text-semGreen-700 font-black px-2.5 py-1 rounded text-lg tracking-wider shadow">
+                        OAXACA
+                    </div>
+                    <div class="border-l border-semGreen-500 pl-3">
+                        <h1 class="text-sm font-bold tracking-tight uppercase leading-none">SEMABES</h1>
+                        <p class="text-[11px] text-semGold-400 font-medium">Secretaría de Medio Ambiente, Biodiversidad, Energías y Sostenibilidad</p>
+                    </div>
+                </div>
+
+                <!-- Center Title Badge -->
+                <div class="hidden md:flex items-center space-x-2 bg-semGreen-900/60 px-3 py-1.5 rounded-full border border-semGreen-600/40">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-xs font-semibold tracking-wide text-slate-200">SIGAR-OAXACA | SIMULACIÓN PAQUETE 3 (TRAZABILIDAD RME + SIG)</span>
+                </div>
+
+                <!-- User Profile & Mode Switcher -->
+                <div class="flex items-center space-x-3">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-xs font-bold leading-tight" id="activeUserName">Ing. Roberto Morales</p>
+                        <p class="text-[10px] text-emerald-300 font-medium" id="activeUserRole">Evaluador Técnico DECyGRS</p>
+                    </div>
+                    <div class="relative group">
+                        <button class="flex items-center space-x-2 bg-semGreen-700 hover:bg-semGreen-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition border border-semGreen-500">
+                            <i class="fa-solid fa-user-gear"></i>
+                            <span class="hidden md:inline">Cambiar Rol</span>
+                            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                        </button>
+                        <div class="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-xl py-2 border border-slate-200 hidden group-hover:block z-50 text-slate-800 text-xs">
+                            <div class="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Simular Vista Como:</div>
+                            <a href="#" onclick="switchRole('promovente')" class="flex items-center px-4 py-2 hover:bg-emerald-50 text-slate-700 hover:text-semGreen-700">
+                                <i class="fa-solid fa-building mr-2 text-blue-500"></i> Promovente / Empresa
+                            </a>
+                            <a href="#" onclick="switchRole('oficialia')" class="flex items-center px-4 py-2 hover:bg-emerald-50 text-slate-700 hover:text-semGreen-700">
+                                <i class="fa-solid fa-inbox mr-2 text-amber-500"></i> Oficialía de Partes
+                            </a>
+                            <a href="#" onclick="switchRole('evaluador')" class="flex items-center px-4 py-2 hover:bg-emerald-50 text-slate-700 hover:text-semGreen-700">
+                                <i class="fa-solid fa-clipboard-check mr-2 text-emerald-600"></i> Evaluador Técnico (DECyGRS/DRA)
+                            </a>
+                            <a href="#" onclick="switchRole('transportista')" class="flex items-center px-4 py-2 hover:bg-emerald-50 text-slate-700 hover:text-semGreen-700">
+                                <i class="fa-solid fa-truck-moving mr-2 text-purple-500"></i> Transportista RME (App Móvil)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Navigation Tabs -->
+        <div class="flex overflow-x-auto space-x-2 pb-3 mb-6 border-b border-slate-200 custom-scrollbar">
+            <button onclick="showTab('dashboard')" id="tab-dashboard" class="tab-btn flex items-center space-x-2 px-4 py-2.5 rounded-lg text-xs font-bold transition bg-semGreen-700 text-white shadow-sm">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Tablero General</span>
+            </button>
+            <button onclick="showTab('formatoG1')" id="tab-formatoG1" class="tab-btn flex items-center space-x-2 px-4 py-2.5 rounded-lg text-xs font-bold transition bg-white text-slate-600 hover:bg-slate-50 border border-slate-200">
+                <i class="fa-solid fa-file-waveform text-emerald-600"></i>
+                <span>Trámite Formato G1</span>
+            </button>
+            <button onclick="showTab('manifiestos')" id="tab-manifiestos" class="tab-btn flex items-center space-x-2 px-4 py-2.5 rounded-lg text-xs font-bold transition bg-white text-slate-600 hover:bg-slate-50 border border-slate-200">
+                <i class="fa-solid fa-qrcode text-purple-600"></i>
+                <span>Manifiestos RME 360°</span>
+                <span class="bg-purple-100 text-purple-700 text-[10px] px-1.5 py-0.5 rounded-full font-black">QR</span>
+            </button>
+            <button onclick="showTab('visorSIG')" id="tab-visorSIG" class="tab-btn flex items-center space-x-2 px-4 py-2.5 rounded-lg text-xs font-bold transition bg-white text-slate-600 hover:bg-slate-50 border border-slate-200">
+                <i class="fa-solid fa-earth-americas text-blue-600"></i>
+                <span>Visor Geográfico SIG</span>
+                <span class="bg-blue-100 text-blue-700 text-[10px] px-1.5 py-0.5 rounded-full font-black">POERTEO</span>
+            </button>
+            <button onclick="showTab('evaluacion')" id="tab-evaluacion" class="tab-btn flex items-center space-x-2 px-4 py-2.5 rounded-lg text-xs font-bold transition bg-white text-slate-600 hover:bg-slate-50 border border-slate-200">
+                <i class="fa-solid fa-list-check text-amber-600"></i>
+                <span>Evaluación y Prevenciones</span>
+            </button>
+            <button onclick="showTab('resolutivo')" id="tab-resolutivo" class="tab-btn flex items-center space-x-2 px-4 py-2.5 rounded-lg text-xs font-bold transition bg-white text-slate-600 hover:bg-slate-50 border border-slate-200">
+                <i class="fa-solid fa-file-signature text-semGreen-600"></i>
+                <span>Resolutivo con Sello QR</span>
+            </button>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- TAB 1: DASHBOARD GENERAL -->
+        <!-- ========================================================================= -->
+        <div id="view-dashboard" class="tab-view space-y-6">
+            <!-- Alert Banner -->
+            <div class="bg-gradient-to-r from-semGreen-700 to-emerald-800 text-white rounded-xl p-5 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-black tracking-wide flex items-center gap-2">
+                        <i class="fa-solid fa-seedling text-semGold-400"></i>
+                        SISTEMA ESTATAL DE REGULACIÓN AMBIENTAL Y RESIDUOS (SIGAR)
+                    </h2>
+                    <p class="text-xs text-emerald-100 mt-1 max-w-2xl">
+                        Plataforma digital en producción que integra la gestión de Residuos de Manejo Especial, Trazabilidad por Cadena de Custodia, Estudios de Impacto/Riesgo Ambiental y Visor Geoespacial POERTEO.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="showTab('formatoG1')" class="bg-semGold-500 hover:bg-semGold-600 text-semGreen-900 text-xs font-bold px-4 py-2 rounded-lg transition shadow">
+                        <i class="fa-solid fa-plus mr-1"></i> Iniciar Solicitud G1
+                    </button>
+                    <button onclick="showTab('manifiestos')" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3 py-2 rounded-lg transition border border-white/20">
+                        <i class="fa-solid fa-qrcode mr-1"></i> Nuevo Manifiesto
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-400 uppercase">Expedientes Totales</span>
+                        <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm font-bold">
+                            <i class="fa-solid fa-folder-open"></i>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-black text-slate-800 mt-2">1,248</p>
+                    <div class="flex items-center text-[11px] text-emerald-600 mt-1 font-semibold">
+                        <i class="fa-solid fa-arrow-trend-up mr-1"></i> +14% vs mes anterior
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-400 uppercase">RME Gestionados (Mes)</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm font-bold">
+                            <i class="fa-solid fa-recycle"></i>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-black text-slate-800 mt-2">4,892 <span class="text-xs font-bold text-slate-400">Ton</span></p>
+                    <div class="flex items-center text-[11px] text-emerald-600 mt-1 font-semibold">
+                        <i class="fa-solid fa-check mr-1"></i> 78.4% Tasa de Valorización
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-400 uppercase">Tiempo Prom. Resolución</span>
+                        <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-sm font-bold">
+                            <i class="fa-solid fa-stopwatch"></i>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-black text-slate-800 mt-2">11.4 <span class="text-xs font-bold text-slate-400">Días</span></p>
+                    <div class="flex items-center text-[11px] text-emerald-600 mt-1 font-semibold">
+                        <i class="fa-solid fa-bolt mr-1"></i> Reducción de 80% vs papel
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-400 uppercase">Manifiestos Digitales</span>
+                        <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm font-bold">
+                            <i class="fa-solid fa-truck-ramp-box"></i>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-black text-slate-800 mt-2">3,420</p>
+                    <div class="flex items-center text-[11px] text-purple-600 mt-1 font-semibold">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> 100% Trazabilidad QR
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts & Recent Activity Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Left Chart -->
+                <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-chart-column text-emerald-600"></i>
+                            Flujo de Trámites por Tipo (Último Trimestre)
+                        </h3>
+                        <span class="text-[11px] text-slate-400 font-medium">Actualizado en tiempo real</span>
+                    </div>
+                    <div class="h-64">
+                        <canvas id="tramitesChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Right Distribution Chart -->
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-purple-600"></i>
+                            RME por Categoría
+                        </h3>
+                    </div>
+                    <div class="h-64 flex items-center justify-center">
+                        <canvas id="residuosPieChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Applications Table -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                    <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        <i class="fa-solid fa-list-ul mr-1.5 text-semGreen-600"></i>
+                        Últimos Expedientes Radicados en el Estado
+                    </h3>
+                    <button onclick="showTab('evaluacion')" class="text-xs text-semGreen-700 hover:text-semGreen-800 font-bold">
+                        Ver bandeja completa &rarr;
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-100/70 text-slate-600 uppercase text-[10px] font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="py-3 px-4">Folio Oficial</th>
+                                <th class="py-3 px-4">Promovente / Razón Social</th>
+                                <th class="py-3 px-4">Trámite Solicitado</th>
+                                <th class="py-3 px-4">Municipio / Región</th>
+                                <th class="py-3 px-4">Fecha Ingreso</th>
+                                <th class="py-3 px-4">Estatus Actual</th>
+                                <th class="py-3 px-4 text-center">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                            <tr class="hover:bg-slate-50 transition">
+                                <td class="py-3 px-4 font-mono font-bold text-semGreen-800">SEMABES/DRA/RME-2026-0842</td>
+                                <td class="py-3 px-4">Operadora Hotelera Huatulco S.A. de C.V.</td>
+                                <td class="py-3 px-4"><span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200 font-semibold">Plan de Manejo RME</span></td>
+                                <td class="py-3 px-4">Santa María Huatulco (Costa)</td>
+                                <td class="py-3 px-4">26/08/2026</td>
+                                <td class="py-3 px-4"><span class="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-black">En Evaluación Técnica</span></td>
+                                <td class="py-3 px-4 text-center">
+                                    <button onclick="showTab('evaluacion')" class="text-blue-600 hover:text-blue-800 font-bold"><i class="fa-solid fa-eye mr-1"></i>Revisar</button>
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-slate-50 transition">
+                                <td class="py-3 px-4 font-mono font-bold text-semGreen-800">SEMABES/DRA/G1-2026-1109</td>
+                                <td class="py-3 px-4">Mezcalera Ancestral de Oaxaca S.P.R.</td>
+                                <td class="py-3 px-4"><span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200 font-semibold">Formato G1</span></td>
+                                <td class="py-3 px-4">Santiago Matatlán (Valles)</td>
+                                <td class="py-3 px-4">27/08/2026</td>
+                                <td class="py-3 px-4"><span class="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-black">No Requiere PM</span></td>
+                                <td class="py-3 px-4 text-center">
+                                    <button onclick="showTab('resolutivo')" class="text-blue-600 hover:text-blue-800 font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>Oficio</button>
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-slate-50 transition">
+                                <td class="py-3 px-4 font-mono font-bold text-semGreen-800">SEMABES/DRA/MIA-2026-0312</td>
+                                <td class="py-3 px-4">Constructora del Istmo S.A. de C.V.</td>
+                                <td class="py-3 px-4"><span class="bg-purple-50 text-purple-700 px-2 py-0.5 rounded border border-purple-200 font-semibold">MIA - Banco Material</span></td>
+                                <td class="py-3 px-4">Salina Cruz (Istmo)</td>
+                                <td class="py-3 px-4">25/08/2026</td>
+                                <td class="py-3 px-4"><span class="bg-orange-100 text-orange-800 text-[10px] px-2 py-0.5 rounded-full font-black">Prevención Emitida (5 d)</span></td>
+                                <td class="py-3 px-4 text-center">
+                                    <button onclick="showTab('evaluacion')" class="text-blue-600 hover:text-blue-800 font-bold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Ver Plazo</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- TAB 2: TRÁMITE FORMATO G1 AUTOMATIZADO -->
+        <!-- ========================================================================= -->
+        <div id="view-formatoG1" class="tab-view hidden space-y-6">
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div class="border-b border-slate-100 pb-4 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">Flujograma Oficial - Fase 1</span>
+                        <h2 class="text-lg font-black text-slate-800 mt-1">Formato G1: Solicitud de Requerimiento de Plan de Manejo de RME</h2>
+                        <p class="text-xs text-slate-500">Art. 19 y 28 LGPGIR | Art. 15 y 28 Ley para la Prevención y Gestión Integral de los Residuos Sólidos para el Estado de Oaxaca</p>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-right">
+                        <p class="text-[10px] text-slate-500 uppercase font-bold">Umbral Normativo Oficial</p>
+                        <p class="text-sm font-black text-semGreen-700">10.0 Ton/Año <span class="text-slate-400 font-normal text-xs">(27.4 Kg/Día)</span></p>
+                    </div>
+                </div>
+
+                <!-- Form Interactive Grid -->
+                <form id="formG1" onsubmit="event.preventDefault(); calcularG1();" class="space-y-6">
+                    <!-- Section 1: Datos de la Empresa -->
+                    <div>
+                        <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded-full bg-semGreen-700 text-white flex items-center justify-center text-[10px]">1</span>
+                            Datos Generales del Establecimiento Promovente
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nombre o Razón Social</label>
+                                <input type="text" id="g1_empresa" value="Comercializadora de Alimentos de Oaxaca S.A. de C.V." required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-semGreen-500 focus:outline-none uppercase">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">RFC del Promovente</label>
+                                <input type="text" id="g1_rfc" value="CAO180415KZ9" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-semGreen-500 focus:outline-none uppercase">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Representante Legal</label>
+                                <input type="text" id="g1_rep" value="Lic. Alejandro Mendoza Ortiz" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-semGreen-500 focus:outline-none uppercase">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Municipio y Región</label>
+                                <select id="g1_muni" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-semGreen-500 focus:outline-none">
+                                    <option value="Oaxaca de Juárez (Valles Centrales)">Oaxaca de Juárez (Valles Centrales)</option>
+                                    <option value="Santa Cruz Xoxocotlán (Valles Centrales)">Santa Cruz Xoxocotlán (Valles Centrales)</option>
+                                    <option value="Salina Cruz (Istmo)">Salina Cruz (Istmo)</option>
+                                    <option value="San Juan Bautista Tuxtepec (Papaloapan)">San Juan Bautista Tuxtepec (Papaloapan)</option>
+                                    <option value="Santa María Huatulco (Costa)">Santa María Huatulco (Costa)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Giro / Actividad Principal</label>
+                                <input type="text" id="g1_giro" value="Centro de Distribución y Tienda Comercial" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-semGreen-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Correo Electrónico Oficial</label>
+                                <input type="email" id="g1_correo" value="contacto@alimentos-oax.com" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-semGreen-500 focus:outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Residuos Generados y Volúmenes -->
+                    <div class="border-t border-slate-100 pt-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-full bg-semGreen-700 text-white flex items-center justify-center text-[10px]">2</span>
+                                Residuos de Manejo Especial Generados (Estimación Anual)
+                            </h3>
+                            <span class="text-[11px] text-slate-400 font-medium">Captura los kilogramos generados al mes por tipo</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Cartón / Papel (Kg/Mes)</label>
+                                <input type="number" id="kg_carton" value="450" oninput="actualizarCalculoG1()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-semGreen-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Plásticos y Film (Kg/Mes)</label>
+                                <input type="number" id="kg_plastico" value="320" oninput="actualizarCalculoG1()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-semGreen-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Madera / Tarimas (Kg/Mes)</label>
+                                <input type="number" id="kg_madera" value="200" oninput="actualizarCalculoG1()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-semGreen-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Orgánicos / Otros RME (Kg/Mes)</label>
+                                <input type="number" id="kg_otros" value="150" oninput="actualizarCalculoG1()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-semGreen-500 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Real-time calculation visual box -->
+                        <div class="mt-4 p-4 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4 bg-emerald-50/70 border-emerald-200" id="g1_calc_box">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center text-lg">
+                                    <i class="fa-solid fa-calculator"></i>
+                                </div>
+                                <div>
+                                    <p class="text-[11px] text-emerald-800 font-bold uppercase">Cálculo Automático de Generación</p>
+                                    <p class="text-base font-black text-slate-800" id="g1_total_text">13.44 Toneladas/Año (36.82 Kg/Día)</p>
+                                </div>
+                            </div>
+                            <div id="g1_badge_result">
+                                <span class="bg-semGreen-700 text-white text-xs font-black px-3.5 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-circle-check text-semGold-400"></i>
+                                    GRAN GENERADOR -> REQUIERE PLAN DE MANEJO
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actions buttons -->
+                    <div class="flex items-center justify-end space-x-3 pt-3 border-t border-slate-100">
+                        <button type="button" onclick="resetFormG1()" class="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+                            Limpiar Formulario
+                        </button>
+                        <button type="submit" class="px-6 py-2.5 text-xs font-black text-white bg-semGreen-700 hover:bg-semGreen-800 rounded-lg transition shadow-md flex items-center gap-2">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            Radicar Solicitud G1 y Generar Dictamen
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- TAB 3: MANIFIESTOS RME Y TRAZABILIDAD 360° (QR) -->
+        <!-- ========================================================================= -->
+        <div id="view-manifiestos" class="tab-view hidden space-y-6">
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div class="border-b border-slate-100 pb-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="bg-purple-100 text-purple-800 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">Módulo Paquete 3</span>
+                            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">Cadena de Custodia Oficial</span>
+                        </div>
+                        <h2 class="text-lg font-black text-slate-800 mt-1">Manifiesto Digital de Entrega, Transporte y Recepción de RME</h2>
+                        <p class="text-xs text-slate-500">Trazabilidad inmutable con validación QR para los 4 actores de la cadena de valor</p>
+                    </div>
+                    <button onclick="generarNuevoManifiesto()" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold px-4 py-2 rounded-lg transition shadow flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Generar Nuevo Manifiesto
+                    </button>
+                </div>
+
+                <!-- 4 Steps Visual Chain -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-6">
+                    <div class="p-4 rounded-xl border-2 border-emerald-500 bg-emerald-50/50 relative">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[10px] font-black uppercase text-emerald-800">1. Generador</span>
+                            <i class="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-800 leading-tight">Hotel Las Brisas Huatulco</p>
+                        <p class="text-[10px] text-slate-500 mt-1">Autorización: SEMABES-RME-0412</p>
+                        <span class="inline-block mt-2 bg-emerald-200 text-emerald-800 text-[9px] font-bold px-2 py-0.5 rounded">Entregó: 1,450 Kg</span>
+                    </div>
+
+                    <div class="p-4 rounded-xl border-2 border-emerald-500 bg-emerald-50/50 relative">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[10px] font-black uppercase text-emerald-800">2. Transportista</span>
+                            <i class="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-800 leading-tight">Transportes Verdes del Sur</p>
+                        <p class="text-[10px] text-slate-500 mt-1">Placas: RX-84-912 | Camión Rabón</p>
+                        <span class="inline-block mt-2 bg-emerald-200 text-emerald-800 text-[9px] font-bold px-2 py-0.5 rounded">En Ruta a Acopio</span>
+                    </div>
+
+                    <div class="p-4 rounded-xl border-2 border-purple-500 bg-purple-50/50 relative">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[10px] font-black uppercase text-purple-800">3. Centro Acopio</span>
+                            <i class="fa-solid fa-spinner text-purple-600 animate-spin text-sm"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-800 leading-tight">Recicladora del Valle S.A.</p>
+                        <p class="text-[10px] text-slate-500 mt-1">Registro: SEMABES-ACOPIO-088</p>
+                        <span class="inline-block mt-2 bg-purple-200 text-purple-800 text-[9px] font-bold px-2 py-0.5 rounded">Pesaje y Compactación</span>
+                    </div>
+
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 relative opacity-75">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[10px] font-black uppercase text-slate-500">4. Destino Final</span>
+                            <i class="fa-solid fa-hourglass-start text-slate-400 text-sm"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-700 leading-tight">Planta de Co-Procesamiento (CDR)</p>
+                        <p class="text-[10px] text-slate-400 mt-1">Valorización Energética</p>
+                        <span class="inline-block mt-2 bg-slate-200 text-slate-600 text-[9px] font-bold px-2 py-0.5 rounded">Pendiente Recepción</span>
+                    </div>
+                </div>
+
+                <!-- Manifiesto Live Ticket View with QR -->
+                <div class="bg-slate-900 text-white rounded-xl p-6 shadow-md grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                    <div class="md:col-span-2 space-y-3">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-emerald-500 text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">Manifiesto Activo</span>
+                            <span class="font-mono text-xs text-slate-300 font-bold" id="mnf_folio">MNF-SEMABES-2026-004821</span>
+                        </div>
+                        <h3 class="text-base font-black text-white">Carga: Cartón Corrugado, Plástico PET y Embalaje Industrial</h3>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs text-slate-300 pt-2 border-t border-slate-800">
+                            <div>
+                                <span class="text-[10px] text-slate-500 block uppercase font-bold">Volumen Declarado</span>
+                                <span class="font-black text-emerald-400 text-sm">1,450 Kg</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-slate-500 block uppercase font-bold">Tipo Contenedor</span>
+                                <span class="font-bold text-slate-200">Jaula Metálica (2 U)</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-slate-500 block uppercase font-bold">Fecha / Hora Salida</span>
+                                <span class="font-bold text-slate-200">27/08/2026 14:15</span>
+                            </div>
+                        </div>
+                        <div class="pt-2 flex items-center gap-3">
+                            <button onclick="simularEscanearQR()" class="bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold px-4 py-2 rounded-lg transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-qrcode"></i> Simular Escaneo por Transportista
+                            </button>
+                            <button onclick="descargarManifiestoPDF()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-2 rounded-lg transition border border-slate-700">
+                                <i class="fa-solid fa-download mr-1"></i> Descargar PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- QR Code Canvas Container -->
+                    <div class="bg-white p-4 rounded-xl flex flex-col items-center justify-center text-slate-800 shadow-inner">
+                        <div id="qrcode_container" class="mb-2"></div>
+                        <p class="text-[10px] font-bold text-slate-600 uppercase text-center mt-1">Escanea para Validar Cadena de Custodia</p>
+                        <p class="text-[9px] text-purple-700 font-mono font-bold">Verificado por SEMABES</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- TAB 4: VISOR GEOGRÁFICO AMBIENTAL (SIG / POERTEO) -->
+        <!-- ========================================================================= -->
+        <div id="view-visorSIG" class="tab-view hidden space-y-6">
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div class="border-b border-slate-100 pb-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="bg-blue-100 text-blue-800 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">Motor Espacial PostGIS</span>
+                            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">POERTEO Oficial</span>
+                        </div>
+                        <h2 class="text-lg font-black text-slate-800 mt-1">Visor Geográfico Ambiental del Estado de Oaxaca</h2>
+                        <p class="text-xs text-slate-500">Superposición de polígonos de proyectos (.shp / .kml) contra Unidades de Gestión Ambiental (UGA) y Áreas Naturales Protegidas</p>
+                    </div>
+
+                    <!-- GIS Layer Controls -->
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button onclick="toggleLayer('anp')" id="btn-layer-anp" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-300 flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-tree"></i> Áreas Naturales (ANP)
+                        </button>
+                        <button onclick="toggleLayer('poerteo')" id="btn-layer-poerteo" class="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1.5 rounded-lg border border-blue-300 flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-layer-group"></i> Capas POERTEO
+                        </button>
+                        <button onclick="toggleLayer('residuos')" id="btn-layer-residuos" class="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1.5 rounded-lg border border-amber-300 flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-dumpster"></i> Rellenos NOM-083
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Map and Spatial Analysis Panel -->
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                    <!-- Left: Interactive Leaflet Map -->
+                    <div class="lg:col-span-3">
+                        <div id="map"></div>
+                    </div>
+
+                    <!-- Right: Spatial Inspector Panel -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between space-y-4">
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                <i class="fa-solid fa-satellite-dish text-blue-600"></i>
+                                Análisis Geoespacial
+                            </h4>
+                            <div class="space-y-2 text-xs">
+                                <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                                    <span class="text-[10px] text-slate-400 font-bold block uppercase">Proyecto Seleccionado</span>
+                                    <span class="font-bold text-slate-800" id="sig_nombre_proy">Parque Solar Eólico Ixtepec</span>
+                                </div>
+                                <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                                    <span class="text-[10px] text-slate-400 font-bold block uppercase">Coordenadas UTM (Zona 15N)</span>
+                                    <span class="font-mono text-slate-700 font-bold text-[11px]" id="sig_coords">X: 284,120 m E | Y: 1,810,450 m N</span>
+                                </div>
+                                <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                                    <span class="text-[10px] text-slate-400 font-bold block uppercase">UGA POERTEO</span>
+                                    <span class="font-bold text-blue-700" id="sig_uga">UGA-ISTMO-42 (Aprovechamiento Sustentable)</span>
+                                </div>
+                                <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                                    <span class="text-[10px] text-slate-400 font-bold block uppercase">Dictamen de Compatibilidad</span>
+                                    <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-full inline-block mt-1" id="sig_compat">COMPATIBLE CON CONDICIONANTES</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Upload Shapefile / KML Simulation -->
+                        <div class="border-t border-slate-200 pt-3">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1.5">Simular Carga de Polígono (.kml / .shp)</label>
+                            <button onclick="simularCargaShapefile()" class="w-full bg-semGreen-700 hover:bg-semGreen-800 text-white text-xs font-bold py-2 px-3 rounded-lg transition shadow flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Cargar Polígono de Prueba
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- TAB 5: EVALUACIÓN TÉCNICA Y PREVENCIONES -->
+        <!-- ========================================================================= -->
+        <div id="view-evaluacion" class="tab-view hidden space-y-6">
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div class="border-b border-slate-100 pb-4 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">Flujograma Oficial - Fase 3</span>
+                        <h2 class="text-lg font-black text-slate-800 mt-1">Bandeja de Evaluación Técnica y Checklists Normativos</h2>
+                        <p class="text-xs text-slate-500">Módulo de revisión documental, cotejo de requisitos de ley y control de plazos de prevención</p>
+                    </div>
+                </div>
+
+                <!-- Checklist Interactive Section -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center justify-between">
+                                <span>Lista de Chequeo Oficial (Checklist 2026)</span>
+                                <span class="text-[11px] text-semGreen-700 font-black">6 de 8 requisitos verificados</span>
+                            </h4>
+
+                            <div class="space-y-2 text-xs">
+                                <label class="flex items-center space-x-3 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+                                    <input type="checkbox" checked class="w-4 h-4 text-semGreen-600 rounded focus:ring-semGreen-500">
+                                    <span class="font-medium text-slate-700">1. Solicitud oficial firmada por representante legal acreditado.</span>
+                                </label>
+                                <label class="flex items-center space-x-3 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+                                    <input type="checkbox" checked class="w-4 h-4 text-semGreen-600 rounded focus:ring-semGreen-500">
+                                    <span class="font-medium text-slate-700">2. Copia certificada de Acta Constitutiva y Poder Notarial (Personas Morales).</span>
+                                </label>
+                                <label class="flex items-center space-x-3 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+                                    <input type="checkbox" checked class="w-4 h-4 text-semGreen-600 rounded focus:ring-semGreen-500">
+                                    <span class="font-medium text-slate-700">3. Comprobante de pago de derechos expedido por la Secretaría de Finanzas.</span>
+                                </label>
+                                <label class="flex items-center space-x-3 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+                                    <input type="checkbox" checked class="w-4 h-4 text-semGreen-600 rounded focus:ring-semGreen-500">
+                                    <span class="font-medium text-slate-700">4. Registro y vigencia del Prestador de Servicios Ambientales (PSA) en Padrón.</span>
+                                </label>
+                                <label class="flex items-center space-x-3 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+                                    <input type="checkbox" checked class="w-4 h-4 text-semGreen-600 rounded focus:ring-semGreen-500">
+                                    <span class="font-medium text-slate-700">5. Declaración bajo protesta de decir verdad rubricada por promovente y PSA.</span>
+                                </label>
+                                <label class="flex items-center space-x-3 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
+                                    <input type="checkbox" checked class="w-4 h-4 text-semGreen-600 rounded focus:ring-semGreen-500">
+                                    <span class="font-medium text-slate-700">6. Polígono georreferenciado en formato SHAPEFILE / KML (Zona 15N WGS84).</span>
+                                </label>
+                                <label class="flex items-center space-x-3 bg-red-50 p-2.5 rounded-lg border border-red-200 cursor-pointer">
+                                    <input type="checkbox" id="chk_suelo" class="w-4 h-4 text-red-600 rounded focus:ring-red-500">
+                                    <span class="font-bold text-red-800">7. [FALTANTE] Constancia de Uso de Suelo emitida por el Municipio.</span>
+                                </label>
+                                <label class="flex items-center space-x-3 bg-red-50 p-2.5 rounded-lg border border-red-200 cursor-pointer">
+                                    <input type="checkbox" id="chk_acuse" class="w-4 h-4 text-red-600 rounded focus:ring-red-500">
+                                    <span class="font-bold text-red-800">8. [FALTANTE] Acuse de entrega de copia del estudio ante la Presidencia Municipal.</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Prevention Generator Box -->
+                    <div class="bg-amber-50/70 p-5 rounded-xl border border-amber-200 flex flex-col justify-between space-y-4">
+                        <div>
+                            <div class="flex items-center gap-2 text-amber-800 font-black text-xs uppercase tracking-wider mb-2">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                Control de Prevención Legal
+                            </div>
+                            <p class="text-xs text-amber-900 leading-relaxed">
+                                El expediente presenta 2 omisiones documentales conforme a la LEEPAEO y LPGIRS. Puedes emitir el oficio de prevención con plazo reglamentario.
+                            </p>
+
+                            <div class="mt-4 bg-white p-3 rounded-lg border border-amber-200 text-xs space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-500 font-bold">Plazo Legal:</span>
+                                    <span class="font-black text-slate-800">10 Días Hábiles</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-500 font-bold">Vencimiento:</span>
+                                    <span class="font-bold text-red-600">10/09/2026</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-500 font-bold">Consecuencia:</span>
+                                    <span class="text-[11px] text-slate-600">Cancelación de trámite</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <button onclick="simularEmitirPrevencion()" class="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-black py-2.5 px-4 rounded-lg transition shadow flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-file-pen"></i> Generar Oficio de Prevención
+                            </button>
+                            <button onclick="simularAprobarExpediente()" class="w-full bg-semGreen-700 hover:bg-semGreen-800 text-white text-xs font-black py-2.5 px-4 rounded-lg transition shadow flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-stamp"></i> Dictamen Aprobatorio
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- TAB 6: RESOLUTIVO CON CÓDIGO SEGURO QR -->
+        <!-- ========================================================================= -->
+        <div id="view-resolutivo" class="tab-view hidden space-y-6">
+            <div class="bg-white p-8 rounded-xl border border-slate-200 shadow-lg max-w-4xl mx-auto space-y-6">
+                <!-- Official Header -->
+                <div class="flex items-center justify-between border-b-2 border-semGold-500 pb-4">
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-semGreen-800 text-white font-black px-3 py-1.5 rounded text-lg">
+                            OAXACA
+                        </div>
+                        <div>
+                            <h3 class="text-xs font-black text-semGreen-800 tracking-wider">SECRETARÍA DE MEDIO AMBIENTE, BIODIVERSIDAD, ENERGÍAS Y SOSTENIBILIDAD</h3>
+                            <p class="text-[10px] text-slate-500 font-bold">Dirección de Regulación Ambiental | DECyGRS</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2.5 py-1 rounded">DOCUMENTO OFICIAL AUTORIZADO</span>
+                        <p class="text-[10px] text-slate-400 mt-1 font-mono">Oficio No: SEMABES/DRA/AUT-2026-0419</p>
+                    </div>
+                </div>
+
+                <!-- Document Body -->
+                <div class="text-xs text-slate-800 space-y-4 leading-relaxed font-serif">
+                    <p class="text-right font-sans font-bold text-[11px] text-slate-500">Tlalixtac de Cabrera, Oax., a 27 de Agosto de 2026</p>
+                    
+                    <p><strong>ASUNTO:</strong> RESOLUCIÓN DE AUTORIZACIÓN DE PLAN DE MANEJO DE RESIDUOS DE MANEJO ESPECIAL.</p>
+                    <p><strong>PROMOVENTE:</strong> OPERADORA HOTELERA HUATULCO S.A. DE C.V.<br>
+                    <strong>DOMICILIO:</strong> BLVD. BENITO JUÁREZ NO. 8, BAHÍAS DE HUATULCO, OAXACA.</p>
+
+                    <p class="text-justify">
+                        Visto el expediente administrativo radicado bajo el número <strong>SEMABES/DRA/RME-2026-0842</strong>, relativo a la solicitud de evaluación y registro del <strong>PLAN DE MANEJO PARA GENERADORES DE RESIDUOS DE MANEJO ESPECIAL</strong>, promovido por el C. Representante Legal acreditado, y habiéndose desahogado la evaluación técnica y legal por parte del Departamento de Economía Circular y Gestión de Residuos Sólidos conforme a lo establecido en los Artículos 19 y 28 de la Ley General para la Prevención y Gestión Integral de los Residuos, y los Artículos 15, 16 y 28 de la Ley para la Prevención y Gestión Integral de los Residuos Sólidos para el Estado de Oaxaca, esta Secretaría:
+                    </p>
+
+                    <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 font-sans text-xs">
+                        <h4 class="font-black text-semGreen-800 uppercase tracking-wide mb-1">R E S U E L V E :</h4>
+                        <p class="text-slate-700">
+                            <strong>ÚNICO.---</strong> Se otorga el <strong>REGISTRO Y AUTORIZACIÓN AL PLAN DE MANEJO DE RESIDUOS DE MANEJO ESPECIAL</strong> a favor de la empresa promovente, con un alcance anual autorizado de <strong>145.2 Toneladas de RME</strong>, debiendo operar mediante el Sistema de Manifiestos Digitales y presentar su Informe Anual de Cumplimiento conforme al calendario normativo.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Digital Signatures and Security QR Block -->
+                <div class="border-t-2 border-slate-200 pt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 items-center font-sans">
+                    <div class="text-center sm:text-left">
+                        <p class="text-[10px] text-slate-400 uppercase font-bold">Rúbrica de Evaluación</p>
+                        <p class="text-xs font-bold text-slate-700 mt-1">Ing. Roberto Morales</p>
+                        <p class="text-[10px] text-slate-500">Analista Técnico DECyGRS</p>
+                    </div>
+
+                    <div class="text-center">
+                        <p class="text-[10px] text-slate-400 uppercase font-bold">Revisión y Rúbrica</p>
+                        <p class="text-xs font-bold text-slate-700 mt-1">Biol. Carlos Sánchez Gómez</p>
+                        <p class="text-[10px] text-slate-500">Director de Regulación Ambiental</p>
+                    </div>
+
+                    <div class="flex flex-col items-center sm:items-end">
+                        <div id="qrcode_resolutivo" class="mb-1"></div>
+                        <p class="text-[9px] font-mono text-slate-400">CSV: 9F8A-73C2-110E-88BC</p>
+                        <p class="text-[8px] text-semGreen-700 font-bold">Firmado con e.firma SAT</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Notification Toast Container -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-2xl transition-all duration-300 transform translate-y-20 opacity-0 flex items-center gap-2 z-50">
+        <i class="fa-solid fa-circle-check text-emerald-400 text-base" id="toast-icon"></i>
+        <span id="toast-msg">Mensaje de notificación</span>
+    </div>
+
+    <!-- Interactive JavaScript -->
+    <script>
+        // Tab switching logic
+        function showTab(tabId) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('bg-semGreen-700', 'text-white', 'shadow-sm');
+                el.classList.add('bg-white', 'text-slate-600');
+            });
+
+            document.getElementById('view-' + tabId).classList.remove('hidden');
+            const activeBtn = document.getElementById('tab-' + tabId);
+            activeBtn.classList.remove('bg-white', 'text-slate-600');
+            activeBtn.classList.add('bg-semGreen-700', 'text-white', 'shadow-sm');
+
+            if (tabId === 'visorSIG') {
+                setTimeout(() => { map.invalidateSize(); }, 200);
+            }
+        }
+
+        // Role switcher simulation
+        function switchRole(role) {
+            const nameEl = document.getElementById('activeUserName');
+            const roleEl = document.getElementById('activeUserRole');
+            if (role === 'promovente') {
+                nameEl.innerText = 'Lic. Alejandro Mendoza (Promovente)';
+                roleEl.innerText = 'Comercializadora Alimentos Oaxaca';
+                showToast('Modo Promovente: Puedes capturar formatos y generar manifiestos.');
+                showTab('formatoG1');
+            } else if (role === 'oficialia') {
+                nameEl.innerText = 'C. María Eugenia Cruz';
+                roleEl.innerText = 'Oficialía de Partes SEMABES';
+                showToast('Modo Oficialía: Radicación y folios de entrada.');
+                showTab('evaluacion');
+            } else if (role === 'evaluador') {
+                nameEl.innerText = 'Ing. Roberto Morales';
+                roleEl.innerText = 'Evaluador Técnico DECyGRS';
+                showToast('Modo Evaluador: Evaluación de checklists y dictámenes.');
+                showTab('dashboard');
+            } else if (role === 'transportista') {
+                nameEl.innerText = 'C. Fernando Ramos (Conductor)';
+                roleEl.innerText = 'Transportes Verdes del Sur (Placas RX-84-912)';
+                showToast('Modo Transportista: Escaneo móvil de manifiestos RME.');
+                showTab('manifiestos');
+            }
+        }
+
+        // Toast Helper
+        function showToast(msg, icon = 'fa-circle-check', color = 'text-emerald-400') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            document.getElementById('toast-icon').className = `fa-solid ${icon} ${color} text-base`;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        }
+
+        // Formato G1 Calculation Logic
+        function actualizarCalculoG1() {
+            const c = parseFloat(document.getElementById('kg_carton').value) || 0;
+            const p = parseFloat(document.getElementById('kg_plastico').value) || 0;
+            const m = parseFloat(document.getElementById('kg_madera').value) || 0;
+            const o = parseFloat(document.getElementById('kg_otros').value) || 0;
+
+            const totalMesKg = c + p + m + o;
+            const totalAnualTon = (totalMesKg * 12) / 1000;
+            const totalDiaKg = (totalMesKg * 12) / 365;
+
+            const textEl = document.getElementById('g1_total_text');
+            const badgeEl = document.getElementById('g1_badge_result');
+            const boxEl = document.getElementById('g1_calc_box');
+
+            textEl.innerText = `${totalAnualTon.toFixed(2)} Toneladas/Año (${totalDiaKg.toFixed(2)} Kg/Día)`;
+
+            if (totalAnualTon >= 10.0) {
+                badgeEl.innerHTML = `
+                    <span class="bg-semGreen-700 text-white text-xs font-black px-3.5 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-check text-semGold-400"></i>
+                        GRAN GENERADOR -> REQUIERE PLAN DE MANEJO
+                    </span>
+                `;
+                boxEl.className = "mt-4 p-4 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4 bg-emerald-50/70 border-emerald-200";
+            } else {
+                badgeEl.innerHTML = `
+                    <span class="bg-blue-600 text-white text-xs font-black px-3.5 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-info-circle text-blue-200"></i>
+                        PEQUEÑO GENERADOR -> NO REQUIERE PLAN DE MANEJO
+                    </span>
+                `;
+                boxEl.className = "mt-4 p-4 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4 bg-blue-50/70 border-blue-200";
+            }
+        }
+
+        function calcularG1() {
+            showToast('¡Solicitud G1 radicada con éxito! Folio: SEMABES/DRA/G1-2026-1140');
+            setTimeout(() => {
+                showTab('resolutivo');
+            }, 1000);
+        }
+
+        function resetFormG1() {
+            document.getElementById('formG1').reset();
+            actualizarCalculoG1();
+            showToast('Formulario restablecido.');
+        }
+
+        // Manifiesto Actions
+        function generarNuevoManifiesto() {
+            const randomNum = Math.floor(1000 + Math.random() * 9000);
+            document.getElementById('mnf_folio').innerText = `MNF-SEMABES-2026-00${randomNum}`;
+            showToast(`Nuevo Manifiesto generado: MNF-SEMABES-2026-00${randomNum}`);
+            renderQRs();
+        }
+
+        function simularEscanearQR() {
+            showToast('¡Código QR validado! Transportista firmó recepción en Huatulco.', 'fa-truck', 'text-purple-400');
+        }
+
+        function descargarManifiestoPDF() {
+            showToast('Descargando Manifiesto Digital Oficial (PDF)...', 'fa-file-pdf', 'text-emerald-400');
+        }
+
+        function simularEmitirPrevencion() {
+            showToast('Oficio de Prevención notificado al buzón del promovente (Plazo: 10 días).', 'fa-envelope-circle-check', 'text-amber-400');
+        }
+
+        function simularAprobarExpediente() {
+            showToast('¡Dictamen Técnico Aprobado! Turnado para firma e.firma del Titular.');
+            setTimeout(() => {
+                showTab('resolutivo');
+            }, 1200);
+        }
+
+        // QR Code Initializer
+        function renderQRs() {
+            const qrContainer = document.getElementById('qrcode_container');
+            qrContainer.innerHTML = '';
+            new QRCode(qrContainer, {
+                text: "https://semabes.oaxaca.gob.mx/valida/MNF-2026-004821",
+                width: 100,
+                height: 100,
+                colorDark : "#145228",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+
+            const qrResolutivo = document.getElementById('qrcode_resolutivo');
+            if (qrResolutivo) {
+                qrResolutivo.innerHTML = '';
+                new QRCode(qrResolutivo, {
+                    text: "https://semabes.oaxaca.gob.mx/resolutivos/AUT-2026-0419?csv=9F8A73C2",
+                    width: 75,
+                    height: 75,
+                    colorDark : "#0f3d1e",
+                    colorLight : "#ffffff"
+                });
+            }
+        }
+
+        // GIS Leaflet Setup
+        let map;
+        let layerANP, layerPOERTEO, layerResiduos;
+
+        function initMap() {
+            map = L.map('map').setView([16.85, -96.5], 8);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap | SEMABES Oaxaca IDE'
+            }).addTo(map);
+
+            // Layer: Parques & ANP (Verde)
+            layerANP = L.layerGroup([
+                L.polygon([[17.15, -96.72], [17.18, -96.65], [17.10, -96.62], [17.08, -96.70]], {
+                    color: '#16a34a', fillColor: '#22c55e', fillOpacity: 0.45
+                }).bindPopup("<b>ANP Parque Nacional Benito Juárez</b><br>Zona de Protección Ecológica"),
+                L.polygon([[15.75, -96.18], [15.80, -96.10], [15.70, -96.12]], {
+                    color: '#16a34a', fillColor: '#22c55e', fillOpacity: 0.45
+                }).bindPopup("<b>Parque Nacional Huatulco</b><br>Área Natural Protegida Marina y Terrestre")
+            ]).addTo(map);
+
+            // Layer: POERTEO UGAs (Azul)
+            layerPOERTEO = L.layerGroup([
+                L.polygon([[16.5, -95.2], [16.8, -95.0], [16.3, -94.8]], {
+                    color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 0.3
+                }).bindPopup("<b>POERTEO: UGA-ISTMO-42</b><br>Vocación: Aprovechamiento Eólico y Solar")
+            ]).addTo(map);
+
+            // Layer: Sitios de Disposición Final (Rojo/Ámbar)
+            layerResiduos = L.layerGroup([
+                L.circleMarker([17.02, -96.71], { radius: 7, color: '#dc2626', fillOpacity: 0.8 }).bindPopup("<b>Centro Integral de Revalorización (CIRSU)</b><br>Cumplimiento NOM-083"),
+                L.circleMarker([16.18, -95.19], { radius: 6, color: '#f59e0b', fillOpacity: 0.8 }).bindPopup("<b>Relleno Sanitario Regional Salina Cruz</b>")
+            ]).addTo(map);
+
+            // Project Marker
+            const proyMarker = L.marker([16.60, -95.10]).addTo(map);
+            proyMarker.bindPopup("<b>Proyecto: Parque Solar Eólico Ixtepec</b><br>Estatus: Compatible con POERTEO").openPopup();
+        }
+
+        function toggleLayer(name) {
+            if (name === 'anp') {
+                if (map.hasLayer(layerANP)) { map.removeLayer(layerANP); document.getElementById('btn-layer-anp').classList.replace('bg-emerald-100', 'bg-slate-100'); }
+                else { map.addLayer(layerANP); document.getElementById('btn-layer-anp').classList.replace('bg-slate-100', 'bg-emerald-100'); }
+            } else if (name === 'poerteo') {
+                if (map.hasLayer(layerPOERTEO)) { map.removeLayer(layerPOERTEO); document.getElementById('btn-layer-poerteo').classList.replace('bg-blue-100', 'bg-slate-100'); }
+                else { map.addLayer(layerPOERTEO); document.getElementById('btn-layer-poerteo').classList.replace('bg-slate-100', 'bg-blue-100'); }
+            } else if (name === 'residuos') {
+                if (map.hasLayer(layerResiduos)) { map.removeLayer(layerResiduos); document.getElementById('btn-layer-residuos').classList.replace('bg-amber-100', 'bg-slate-100'); }
+                else { map.addLayer(layerResiduos); document.getElementById('btn-layer-residuos').classList.replace('bg-slate-100', 'bg-amber-100'); }
+            }
+        }
+
+        function simularCargaShapefile() {
+            showToast('Shapefile cargado y validado contra POERTEO: 100% Compatible', 'fa-map-location-dot', 'text-blue-400');
+            L.polygon([[16.98, -96.78], [17.05, -96.72], [17.01, -96.65], [16.95, -96.70]], {
+                color: '#9333ea', fillColor: '#a855f7', fillOpacity: 0.5
+            }).addTo(map).bindPopup("<b>Nuevo Polígono Cargado (.SHP)</b><br>Superficie: 42.5 Ha | Valles Centrales").openPopup();
+            map.setView([17.0, -96.72], 11);
+        }
+
+        // Charts Initialization
+        function initCharts() {
+            const ctx1 = document.getElementById('tramitesChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: ['Junio', 'Julio', 'Agosto'],
+                    datasets: [
+                        { label: 'Formato G1', data: [120, 145, 190], backgroundColor: '#10b981' },
+                        { label: 'Planes RME / RTAAyT', data: [85, 110, 135], backgroundColor: '#145228' },
+                        { label: 'Impacto Ambiental (MIA/IPIA)', data: [45, 60, 78], backgroundColor: '#6366f1' },
+                        { label: 'Licencia Integral (LAI)', data: [20, 28, 36], backgroundColor: '#a855f7' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+
+            const ctx2 = document.getElementById('residuosPieChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Cartón/Papel', 'Plásticos/PET', 'Manejo Especial Ind.', 'Orgánicos/Lodos'],
+                    datasets: [{
+                        data: [42, 28, 18, 12],
+                        backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }
+                }
+            });
+        }
+
+        // Window Onload Initialization
+        window.onload = function() {
+            renderQRs();
+            initMap();
+            initCharts();
+        };
+    </script>
+</body>
+</html>
